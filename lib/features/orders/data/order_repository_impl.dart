@@ -122,4 +122,36 @@ class OrderRepositoryImpl implements OrderRepository {
       return const Err(UnexpectedFailure('Failed to update item checklist.'));
     }
   }
+
+  @override
+  Future<Result<Order>> assignCourier({
+    required String orderId,
+    required String riderName,
+    required String riderPhone,
+    required String riderPlate,
+    required String riderVehicle,
+    required int etaMinutes,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/orders/$orderId/courier',
+        data: {
+          'riderName': riderName.trim(),
+          'riderPhone': riderPhone.trim(),
+          'riderPlate': riderPlate.trim(),
+          'riderVehicle': riderVehicle.trim(),
+          'etaMinutes': etaMinutes,
+        },
+      );
+      final data = response.data;
+      if (data == null) {
+        return const Err(ServerFailure('Empty courier assignment response.'));
+      }
+      return Success(OrderDto.fromJson(data));
+    } on DioException catch (error) {
+      return Err(mapDioExceptionToFailure(error));
+    } catch (_) {
+      return const Err(UnexpectedFailure('Failed to assign delivery courier.'));
+    }
+  }
 }

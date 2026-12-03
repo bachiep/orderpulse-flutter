@@ -3,6 +3,7 @@ import 'package:orderpulse_flutter/core/theme/app_theme.dart';
 import 'package:orderpulse_flutter/core/widgets/status_badge.dart';
 import 'package:orderpulse_flutter/features/insights/domain/shift_insights.dart';
 import 'package:orderpulse_flutter/features/insights/presentation/widgets/hourly_volume_chart.dart';
+import 'package:orderpulse_flutter/features/insights/presentation/widgets/shift_csv_export_sheet.dart';
 import 'package:orderpulse_flutter/features/insights/presentation/widgets/status_distribution_chart.dart';
 import 'package:orderpulse_flutter/features/orders/domain/order.dart';
 
@@ -39,6 +40,52 @@ class ShiftInsightsView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Shift Summary (${insights.totalOrders} tickets)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tabularStyle(
+                  textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: kds.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('export_shift_csv_button'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                side: BorderSide(
+                  color: kds.brandAccent.withValues(alpha: 0.65),
+                ),
+                foregroundColor: kds.brandAccent,
+                textStyle: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: () => ShiftCsvExportSheet.show(
+                context,
+                orders: orders,
+                now: now,
+                insights: insights,
+              ),
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text(
+                'Export Shift CSV',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(

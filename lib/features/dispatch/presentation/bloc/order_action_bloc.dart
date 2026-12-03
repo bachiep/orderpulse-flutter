@@ -28,6 +28,34 @@ final class OrderTransitionRequested extends OrderActionEvent {
   List<Object?> get props => [order, targetStatus, rejectionReason];
 }
 
+final class AssignCourierRequested extends OrderActionEvent {
+  const AssignCourierRequested({
+    required this.order,
+    required this.riderName,
+    required this.riderPhone,
+    required this.riderPlate,
+    required this.riderVehicle,
+    required this.etaMinutes,
+  });
+
+  final Order order;
+  final String riderName;
+  final String riderPhone;
+  final String riderPlate;
+  final String riderVehicle;
+  final int etaMinutes;
+
+  @override
+  List<Object?> get props => [
+        order,
+        riderName,
+        riderPhone,
+        riderPlate,
+        riderVehicle,
+        etaMinutes,
+      ];
+}
+
 final class OrderActionReset extends OrderActionEvent {
   const OrderActionReset();
 }
@@ -46,23 +74,27 @@ final class OrderActionIdle extends OrderActionState {
 final class OrderActionInProgress extends OrderActionState {
   const OrderActionInProgress({
     required this.orderId,
-    required this.targetStatus,
+    this.targetStatus,
   });
 
   final String orderId;
-  final OrderStatus targetStatus;
+  final OrderStatus? targetStatus;
 
   @override
   List<Object?> get props => [orderId, targetStatus];
 }
 
 final class OrderActionSuccess extends OrderActionState {
-  const OrderActionSuccess(this.updatedOrder);
+  const OrderActionSuccess(
+    this.updatedOrder, {
+    this.feedbackMessage,
+  });
 
   final Order updatedOrder;
+  final String? feedbackMessage;
 
   @override
-  List<Object?> get props => [updatedOrder];
+  List<Object?> get props => [updatedOrder, feedbackMessage];
 }
 
 final class OrderActionFailure extends OrderActionState {
@@ -78,7 +110,7 @@ final class OrderActionFailure extends OrderActionState {
   List<Object?> get props => [orderId, message];
 }
 
-/// Processes order dispatch transitions with `droppable()` to prevent double-tap writes.
+/// Processes order dispatch transitions and courier assignments with `droppable()` to prevent double-tap writes.
 class OrderActionBloc extends Bloc<OrderActionEvent, OrderActionState> {
   OrderActionBloc({
     required OrderRepository orderRepository,
@@ -86,6 +118,10 @@ class OrderActionBloc extends Bloc<OrderActionEvent, OrderActionState> {
         super(const OrderActionIdle()) {
     on<OrderTransitionRequested>(
       _onTransitionRequested,
+      transformer: droppable(),
+    );
+    on<AssignCourierRequested>(
+      _onAssignCourierRequested,
       transformer: droppable(),
     );
     on<OrderActionReset>((_, emit) => emit(const OrderActionIdle()));
@@ -129,6 +165,59 @@ class OrderActionBloc extends Bloc<OrderActionEvent, OrderActionState> {
     switch (result) {
       case Success<Order>(:final value):
         emit(OrderActionSuccess(value));
+      case Err<Order>(:final failure):
+        emit(
+          OrderActionFailure(
+            orderId: event.order.id,
+            message: failure.message,
+          ),
+        );
+    }
+  }
+
+  Future<void> _onAssignCourierRequested(
+    AssignCourierRequested event,
+    Emitter<OrderActionState> emit,
+  ) async {
+    final validation = OrderStateMachine.validateCourierAssignment(
+      status: event.order.status,
+      riderName: event.riderName,
+      riderPhone: event.riderPhone,
+      riderPlate: event.riderPlate,
+      riderVehicle: event.riderVehicle,
+      etaMinutes: event.etaMinutes,
+    );
+
+    if (validation case Err<void>(:final failure)) {
+      emit(
+        OrderActionFailure(
+          orderId: event.order.id,
+          message: failure.message,
+        ),
+      );
+      return;
+    }
+
+    emit(OrderActionInProgress(orderId: event.order.id));
+
+    final result = await _orderRepository.assignCourier(
+      orderId: event.order.id,
+      riderName: event.riderName.trim(),
+      riderPhone: event.riderPhone.trim(),
+      riderPlate: event.riderPlate.trim(),
+      riderVehicle: event.riderVehicle.trim(),
+      etaMinutes: event.etaMinutes,
+    );
+
+    switch (result) {
+      case Success<Order>(:final value):
+        emit(
+          OrderActionSuccess(
+            value,
+            feedbackMessage:
+                'Courier ${value.riderName} assigned to ${value.id} (ETA ${value.riderEtaMinutes}m).',
+          ),
+        );
       case Err<Order>(:final failure):
         emit(
           OrderActionFailure(
