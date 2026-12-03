@@ -31,6 +31,9 @@ abstract final class OrderStateMachine {
   static bool canReject(OrderStatus status) =>
       canTransition(status, OrderStatus.rejected);
 
+  static bool canAssignCourier(OrderStatus status) =>
+      status == OrderStatus.preparing || status == OrderStatus.ready;
+
   /// Validates that [from] -> [to] is permitted and enforces mandatory rejection reasons.
   static Result<OrderStatus> validateTransition(
     OrderStatus from,
@@ -57,5 +60,47 @@ abstract final class OrderStateMachine {
     }
 
     return Success(to);
+  }
+
+  /// Validates that [status] permits courier assignment and all courier fields are valid.
+  static Result<void> validateCourierAssignment({
+    required OrderStatus status,
+    required String riderName,
+    required String riderPhone,
+    required String riderPlate,
+    required String riderVehicle,
+    required int etaMinutes,
+  }) {
+    if (!canAssignCourier(status)) {
+      return Err(
+        ValidationFailure(
+          'Courier can only be assigned when order is Preparing or Ready (current: ${status.label}).',
+          code: 'INVALID_COURIER_STATE',
+        ),
+      );
+    }
+
+    if (riderName.trim().isEmpty ||
+        riderPhone.trim().isEmpty ||
+        riderPlate.trim().isEmpty ||
+        riderVehicle.trim().isEmpty) {
+      return const Err(
+        ValidationFailure(
+          'Courier name, phone, license plate, and vehicle are required.',
+          code: 'COURIER_FIELDS_REQUIRED',
+        ),
+      );
+    }
+
+    if (etaMinutes < 1 || etaMinutes > 60) {
+      return const Err(
+        ValidationFailure(
+          'Courier ETA must be between 1 and 60 minutes.',
+          code: 'INVALID_COURIER_ETA',
+        ),
+      );
+    }
+
+    return const Success(null);
   }
 }

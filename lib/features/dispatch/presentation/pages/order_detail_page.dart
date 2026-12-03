@@ -10,6 +10,7 @@ import 'package:orderpulse_flutter/core/widgets/state_views.dart';
 import 'package:orderpulse_flutter/core/widgets/status_badge.dart';
 import 'package:orderpulse_flutter/features/dispatch/domain/order_state_machine.dart';
 import 'package:orderpulse_flutter/features/dispatch/presentation/bloc/order_action_bloc.dart';
+import 'package:orderpulse_flutter/features/dispatch/presentation/widgets/assign_courier_sheet.dart';
 import 'package:orderpulse_flutter/features/dispatch/presentation/widgets/kitchen_slip_sheet.dart';
 import 'package:orderpulse_flutter/features/dispatch/presentation/widgets/reject_order_dialog.dart';
 import 'package:orderpulse_flutter/features/dispatch/presentation/widgets/unchecked_prep_guard_dialog.dart';
@@ -240,6 +241,24 @@ class _OrderDetailViewState extends State<OrderDetailView> {
         );
   }
 
+  Future<void> _handleAssignCourier(BuildContext context) async {
+    final selection = await AssignCourierSheet.show(
+      context,
+      order: _currentOrder,
+    );
+    if (selection == null || !context.mounted) return;
+    context.read<OrderActionBloc>().add(
+          AssignCourierRequested(
+            order: _currentOrder,
+            riderName: selection.riderName,
+            riderPhone: selection.riderPhone,
+            riderPlate: selection.riderPlate,
+            riderVehicle: selection.riderVehicle,
+            etaMinutes: selection.etaMinutes,
+          ),
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final kds = KdsColors.of(context);
@@ -256,7 +275,8 @@ class _OrderDetailViewState extends State<OrderDetailView> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Order ${state.updatedOrder.id} moved to ${state.updatedOrder.status.label}.',
+                state.feedbackMessage ??
+                    'Order ${state.updatedOrder.id} moved to ${state.updatedOrder.status.label}.',
               ),
             ),
           );
@@ -342,7 +362,12 @@ class _OrderDetailViewState extends State<OrderDetailView> {
                   onToggleItem: _toggleItem,
                 ),
                 const SizedBox(height: 12),
-                _CourierDispatchCard(order: _currentOrder),
+                _CourierDispatchCard(
+                  order: _currentOrder,
+                  canAssignCourier: !isBusy &&
+                      OrderStateMachine.canAssignCourier(_currentOrder.status),
+                  onAssignCourier: () => _handleAssignCourier(context),
+                ),
               ],
             ),
           ),
@@ -1075,16 +1100,22 @@ class _PrepChecklistCard extends StatelessWidget {
 }
 
 class _CourierDispatchCard extends StatelessWidget {
-  const _CourierDispatchCard({required this.order});
+  const _CourierDispatchCard({
+    required this.order,
+    required this.canAssignCourier,
+    this.onAssignCourier,
+  });
 
   final Order order;
+  final bool canAssignCourier;
+  final VoidCallback? onAssignCourier;
 
   @override
   Widget build(BuildContext context) {
     final kds = KdsColors.of(context);
     final textTheme = Theme.of(context).textTheme;
 
-    if (order.rejectionReason != null) {
+    if (order.rejectionReason != null || order.status == OrderStatus.rejected) {
       return Card(
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -1106,7 +1137,7 @@ class _CourierDispatchCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      order.rejectionReason!,
+                      order.rejectionReason ?? 'Order rejected by merchant.',
                       style: textTheme.bodyMedium?.copyWith(
                         color: kds.textPrimary,
                         fontWeight: FontWeight.w600,
@@ -1254,6 +1285,39 @@ class _CourierDispatchCard extends StatelessWidget {
                   ),
                 ],
               ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('assign_courier_button'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  side: BorderSide(
+                    color: canAssignCourier
+                        ? kds.brandAccent.withValues(alpha: 0.7)
+                        : kds.border,
+                  ),
+                  foregroundColor:
+                      canAssignCourier ? kds.brandAccent : kds.textSecondary,
+                  textStyle: textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onPressed: canAssignCourier ? onAssignCourier : null,
+                icon: Icon(
+                  hasRider
+                      ? Icons.swap_horiz_rounded
+                      : Icons.person_pin_circle_outlined,
+                  size: 17,
+                ),
+                label: Text(
+                  hasRider ? 'Reassign Courier' : 'Assign Courier',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
           ],
         ),
       ),

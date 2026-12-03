@@ -25,4 +25,13 @@ abstract interface class OrderRepository {
     required int itemIndex,
     required bool isPrepped,
   });
+
+  Future<Result<Order>> assignCourier({
+    required String orderId,
+    required String riderName,
+    required String riderPhone,
+    required String riderPlate,
+    required String riderVehicle,
+    required int etaMinutes,
+  });
 }

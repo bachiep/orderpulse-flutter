@@ -243,6 +243,16 @@ class DemoBackendEngine {
       return _handleTransitionOrder(orderId, body);
     }
 
+    if (method == 'PATCH' &&
+        path.startsWith('/orders/') &&
+        path.endsWith('/courier')) {
+      final orderId = path.substring(
+        '/orders/'.length,
+        path.length - '/courier'.length,
+      );
+      return _handleAssignCourier(orderId, body);
+    }
+
     if (method == 'GET' && path.startsWith('/orders/')) {
       final id = path.substring('/orders/'.length);
       final match = _orders.where((o) => o.id == id);
@@ -369,6 +379,55 @@ class DemoBackendEngine {
           shouldAutoAssignRider ? 'Yamaha Sirius' : current.riderVehicle,
       riderEtaMinutes:
           shouldAutoAssignRider ? 3 : current.riderEtaMinutes,
+    );
+    _orders[index] = updated;
+    return _jsonResponse(200, OrderDto.toJson(updated));
+  }
+
+  ResponseBody _handleAssignCourier(
+    String orderId,
+    Map<String, dynamic>? body,
+  ) {
+    final index = _orders.indexWhere((o) => o.id == orderId);
+    if (index < 0) {
+      return _jsonResponse(404, {'message': 'Order $orderId not found.'});
+    }
+
+    final current = _orders[index];
+    if (current.status != OrderStatus.preparing &&
+        current.status != OrderStatus.ready) {
+      return _jsonResponse(409, {
+        'message':
+            'Courier can only be assigned when order is PREPARING or READY (current: ${current.status.apiValue}).',
+      });
+    }
+
+    final riderName = (body?['riderName'] as String?)?.trim() ?? '';
+    final riderPhone = (body?['riderPhone'] as String?)?.trim() ?? '';
+    final riderPlate = (body?['riderPlate'] as String?)?.trim() ?? '';
+    final riderVehicle = (body?['riderVehicle'] as String?)?.trim() ?? '';
+    final etaMinutes = (body?['etaMinutes'] as num?)?.toInt();
+
+    if (riderName.isEmpty ||
+        riderPhone.isEmpty ||
+        riderPlate.isEmpty ||
+        riderVehicle.isEmpty ||
+        etaMinutes == null ||
+        etaMinutes < 1 ||
+        etaMinutes > 60) {
+      return _jsonResponse(400, {
+        'message':
+            'Courier name, phone, license plate, vehicle, and valid ETA minutes are required.',
+      });
+    }
+
+    final updated = current.copyWith(
+      riderName: riderName,
+      riderPhone: riderPhone,
+      riderPlate: riderPlate,
+      riderVehicle: riderVehicle,
+      riderEtaMinutes: etaMinutes,
+      updatedAt: _clock.now(),
     );
     _orders[index] = updated;
     return _jsonResponse(200, OrderDto.toJson(updated));
