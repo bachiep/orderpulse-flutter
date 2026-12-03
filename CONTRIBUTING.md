@@ -1,35 +1,34 @@
 # Contributing
 
-Thank you for your interest in contributing to **OrderPulse**.
+Thank you for contributing to **OrderPulse**.
 
 ## Development Setup
 
 ```bash
-# Prerequisites: Flutter 3.41+, Android SDK (for APK builds)
+# Prerequisites: Flutter 3.41+, Dart 3.11+, Android SDK (optional for APK builds)
 git clone https://github.com/bachiep/orderpulse-flutter.git
 cd orderpulse-flutter
 flutter pub get
 flutter analyze --no-pub
-flutter test --concurrency=1       # run full test suite (58 tests)
+flutter test --no-pub --concurrency=1 --timeout 30s
 ```
 
 ## Workflow
 
-1. **Open an Issue** describing the bug or feature.
+1. **Open an Issue** describing the bug or enhancement.
 2. **Create a branch** from `main`: `feat/issue-<n>-<slug>` or `fix/issue-<n>-<slug>`.
-3. **Write widget/unit tests** for any new logic or UI.
+3. **Add unit, BLoC, or widget tests** for state-machine, SLA, or network interceptor changes.
 4. **Follow Conventional Commits**: `feat(kds): add multi-station dispatch (#7)`.
-5. **Ensure CI passes**: `flutter analyze && flutter test` locally before pushing.
+5. **Verify locally** before pushing: `flutter analyze --no-pub && flutter test --no-pub --concurrency=1 --timeout 30s`.
 6. **Open a Pull Request** referencing the issue: `Closes #<n>`.
 
 ## Code Standards
 
-- Flutter 3.41+ with Dart null-safety.
-- BLoC pattern with `bloc_concurrency` for event throttling.
-- Dio HTTP client with `QueuedInterceptorsWrapper` for JWT refresh.
-- WebSocket reconnection with exponential backoff.
-- `CustomPainter` for shift analytics visualizations.
+- Flutter 3.41+ and Dart 3 null safety (`sealed class Result<T>` / `Failure`).
+- Shared feature and domain state uses `Bloc`/`Cubit` with `bloc_concurrency` (`restartable()` for search, `droppable()` for order actions); transient local form controls use `StatefulWidget`.
+- Use `get_it` environment scopes (`Demo` vs `Live`) — keep UI widgets and BLoCs free of `if (isDemo)` transport branches.
+- Cancel all `Timer` and `StreamSubscription` instances cleanly inside `close()`.
 
 ## Web Demo
 
-The live web demo auto-deploys to GitHub Pages on `main` push via `.github/workflows/pages.yml`.
+The interactive Flutter Web demo deploys automatically to GitHub Pages on pushes to `main` via `.github/workflows/pages.yml`.

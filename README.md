@@ -1,19 +1,15 @@
 # OrderPulse — Realtime Merchant Order & Kitchen Dispatch Monitor
 
-> **One-sentence pitch:** A real-time O2O merchant Kitchen Display System (KDS) and dispatch app built with **Flutter**, **BLoC (`Bloc` / `Cubit` + `bloc_concurrency`)**, **Dio (`QueuedInterceptorsWrapper`)**, **WebSockets**, and **CustomPainter** shift analytics—featuring single-flight JWT refresh, live `AppClock`-driven prep SLA countdowns, interactive per-item prep checklists, and a standalone interactive demo mode.
+Real-time O2O merchant Kitchen Display System (KDS) and dispatch app built with Flutter, `flutter_bloc`, Dio (`QueuedInterceptorsWrapper`), WebSockets, and `CustomPainter` shift analytics. Features single-flight JWT refresh, live `AppClock`-driven prep SLA countdowns, per-item prep checklists, and an interactive Demo Mode — [try the Live Web Demo](https://bachiep.github.io/orderpulse-flutter/).
 
 [![Flutter CI](https://github.com/bachiep/orderpulse-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/bachiep/orderpulse-flutter/actions/workflows/ci.yml)
 [![Live Web Demo](https://img.shields.io/badge/Demo-Try%20Live%20Web%20App-0EA5E9?logo=googlechrome&logoColor=white)](https://bachiep.github.io/orderpulse-flutter/)
 [![Release APK](https://img.shields.io/badge/APK-v2.1.0%20Release-10B981?logo=android&logoColor=white)](https://github.com/bachiep/orderpulse-flutter/releases/tag/v2.1.0)
-![Flutter](https://img.shields.io/badge/Flutter-3.41.6-02569B?logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-3.11.4-0175C2?logo=dart&logoColor=white)
-![State Management](https://img.shields.io/badge/State-flutter__bloc%209.1-673AB7)
-![Networking](https://img.shields.io/badge/Networking-Dio%20%2B%20WebSocket-0F766E)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
-## 1. Overview & Motivation
+## Overview
 
 - **Problem:** Realtime O2O merchant & kitchen dispatch dashboards commonly break in production under four operational failure modes:
   1. **Concurrent `401` Refresh Races:** Firing multiple dashboard APIs simultaneously as a short-lived access token expires triggers parallel `/auth/refresh` requests, causing false logouts under refresh-token rotation.
@@ -25,7 +21,7 @@
 
 ---
 
-## 2. System Architecture
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -61,7 +57,7 @@ sequenceDiagram
     Bare-->>Board: 3x 200 OK (zero user logout)
 ```
 
-### Key Technical Highlights (What to Inspect)
+### Core Design Decisions
 
 - **Single-Flight `QueuedInterceptorsWrapper` (`lib/core/network/auth_interceptor.dart` & `dio_client.dart`):**
   - Serializes `401` handling so 3 concurrent expired-token calls trigger **exactly 1** `/auth/refresh` request.
@@ -81,7 +77,7 @@ sequenceDiagram
 
 ---
 
-## 3. Tech Stack
+## Tech Stack
 
 | Layer | Technology | Purpose |
 | :--- | :--- | :--- |
@@ -94,7 +90,7 @@ sequenceDiagram
 
 ---
 
-## 4. Quick Start (Run Locally or Test Standalone APK)
+## Quick Start
 
 ### Option A — Standalone Interactive Demo APK (No Backend Required)
 1. Download `app-release.apk` from [**GitHub Releases (`v2.1.0`)**](https://github.com/bachiep/orderpulse-flutter/releases/tag/v2.1.0) and install on Android.
@@ -132,7 +128,7 @@ flutter run \
 
 ---
 
-## 5. Core Screens & Workflow
+## Core Screens & Workflow
 
 ### Mobile UI Preview (`393x852 @2x`, KDS Dark Default)
 
@@ -154,7 +150,7 @@ flutter run \
 
 ---
 
-## 6. Testing & Verification
+## Testing
 
 ```bash
 flutter analyze --no-pub
@@ -174,7 +170,7 @@ Verified locally:
 
 ---
 
-## 7. Project Structure
+## Project Structure
 
 ```text
 lib/
@@ -205,7 +201,7 @@ lib/
 
 ---
 
-## 8. Future Improvements & Known Tradeoffs
+## Tradeoffs & Limitations
 
 - **Offline Order Queue Cache:** Orders currently require an active session/network (or Demo adapter) rather than persisting a local SQLite cache; adding a `Drift` read cache would allow viewing recent kitchen tickets across full network blackouts.
 - **Release Signing Keystore:** Release builds currently use Flutter's default debug-key signing placeholder in `android/app/build.gradle.kts` (`*.jks`, `*.keystore`, and `key.properties` remain gitignored) until a Play Store upload key is provisioned.
